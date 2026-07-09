@@ -4,46 +4,60 @@
 
 ```text
 src/
-  index.ts            Public export boundary
-  errors.ts           Library error base classes and feature errors
-  <feature>.ts        Focused library feature modules
-  <feature>.test.ts   Colocated unit tests
+  index.ts               Public export boundary
+  client.ts              Client: nine operations plus pagination iteration
+  config.ts              ClientConfig, DEFAULT_BASE_URL, DEFAULT_TIMEOUT_MS
+  errors.ts              ClientError hierarchy, AIP-193 body schema, quota detection
+  auth/                  JULES_API_KEY loading behind an EnvProvider seam
+  transport/             fetch transport, path construction, AIP-193 error decode
+  models/
+    flattened-union.ts   Shared exactly-one-variant classification
+    loose-object.ts      Open-object field decoding with issue propagation
+    branded-string.ts    Validated string value-type factory
+    pagination.ts        PageSize, list page schemas
+    sessions/            Session, CreateSessionRequest wire mapping, value types, enums
+    sources/             Source, GitHubRepo, SourceName
+    activities/          Activity, event union, Artifact, ChangeSet
 tests/
-  <name>.test.ts      Integration tests (Bun)
-dist/                 Built ESM and type declarations (build output)
+  contract.test.ts       Fixture conformance against vendor/jls-api-con
+  transport/             Integration tests against a local Bun.serve mock
+  e2e/                   Live API scenarios, env-gated by JULES_API_KEY
+vendor/jls-api-con       Pinned contract submodule
+dist/                    Built ESM and type declarations (build output)
 ```
 
 ## Architecture
 
 ### Public API
 
-`src/index.ts` owns the package export surface. Public functions, classes, and types are re-exported from this file. Internal modules are not imported directly by consumers.
+`src/index.ts` owns the export surface: `Client`, model types inferred from schemas, value-type constructors, the error classes, `ClientConfig`, and defaults. Response schemas and wire-mapping functions stay internal and are reached by tests through module paths.
 
-### Feature Modules
+### Models
 
-Feature modules expose small, typed APIs. Each module owns its validation rules and throws library-specific errors for invalid input.
+Models are hand-written zod schemas; contract drift is detected by the fixture conformance suite and typecheck rather than OpenAPI codegen. Object schemas are open (unknown fields ignored). Open enums (`SessionState`, `AutomationMode`) preserve unknown server values. Flattened unions classify exactly one known discriminator over unknown siblings, reject two known discriminators, and preserve unknown-only content as an opaque variant.
 
-### Errors
+### Transport
 
-`errors.ts` exports `LibraryError` as the shared library error base. Feature-specific errors extend `LibraryError`.
+`transport/` is the only network boundary. `baseUrl` excludes the `/v1alpha` prefix, which the transport appends; a baseUrl already ending in `/v1alpha` is rejected. Resource names are inserted verbatim so `sources/**` slashes stay literal. Non-2xx bodies decode as AIP-193 into `ApiError` or otherwise into `ApiContractViolationError`; a 2xx body that fails schema decode is also a contract violation.
+
+### Auth
+
+`auth/` is the only module that reads the environment. `loadApiKey` reads `JULES_API_KEY` behind an `EnvProvider` seam; a missing or empty value is a `ValidationError`.
 
 ## Distribution
 
-The package is developed with Bun and consumed on Node.js and Bun. `tsc` emits ESM JavaScript and `.d.ts` declarations to `dist/` from `tsconfig.build.json`.
+The package is developed with Bun and consumed on Node.js and Bun via a git reference. `tsc` emits ESM and `.d.ts` to `dist/` from `tsconfig.build.json`; `prepare` builds `dist/` at install time and it is not committed.
 
-The `exports` map resolves per runtime:
+The `exports` map resolves per runtime: `import` to `dist/index.js` with `dist/index.d.ts` types, and `bun` to `src/index.ts`.
 
-- `import` → `dist/index.js` with `dist/index.d.ts` types (Node.js and other bundlers).
-- `bun` → `src/index.ts` (Bun consumes the TypeScript source directly).
-
-`prepare` builds `dist/` on `npm install`/`bun install` of the package's own directory, and — per npm's documented convention for git dependencies — before the package is packed and installed when a consumer installs this repository directly via a git or `file:` reference. `dist/` is not committed to the repository; it is rebuilt at install time. `files` publishes `dist/` and `src/` if the package is ever packed for a registry.
+`zod` v4 is the sole runtime dependency. `@types/node` supplies the global `fetch`, `URL`, and `AbortSignal` types for the `tsconfig.build.json` typecheck.
 
 ## Development Commands
 
 ```sh
 bun run fix          # Biome autofix
 bun run check        # Biome lint + tsc --noEmit
-bun test             # Bun unit and integration tests
+bun test             # Unit, contract, and transport tests
 bun run build        # Emit dist/ with tsc
 bun run publint      # Lint the published package surface
 bun run attw         # Validate exports and type resolution across Node.js and bundlers
@@ -52,14 +66,11 @@ bun run attw         # Validate exports and type resolution across Node.js and b
 ## Development Guidelines
 
 - `bun run fix` runs before `bun run check`.
-- Relative imports within `src/` use explicit `.js` extensions so `tsc` emits Node-resolvable ESM. Bun and bundler type resolution map the `.js` specifier to the `.ts` source.
-- Tests assert public behavior through exports from `src/index.ts`.
-- Unit tests live next to source files under `src/` and test pure transformations.
-- Integration tests live under `tests/` and test filesystem, CLI, subprocess, or network behavior.
-- Behavior is tested once with `bun test`; it is not mirrored per runtime. Node.js consumability is guaranteed by the `tsc` build plus `attw`, which statically models Node.js module and type resolution against `dist/`.
-- Feature modules remain runtime-independent and avoid process, filesystem, and network side effects unless that is the module's explicit responsibility.
-- New public APIs include tests at the package boundary.
-- Package consumers import from the package root, not from nested source files.
+- Relative imports within `src/` use explicit `.js` extensions so `tsc` emits Node-resolvable ESM.
+- Unit tests live next to source files under `src/` and cover value validation, tolerance, and rejection rules.
+- Integration tests live under `tests/`: contract conformance, the Bun.serve transport suite, and the env-gated live e2e scenarios.
+- Feature modules stay runtime-independent: only `auth/` reads the environment, only `transport/` touches the network.
+- The `vendor/jls-api-con` submodule is the authority for wire structure; schemas neither widen nor narrow the contract beyond the stated forward-compatibility obligations.
 
 ## Documentation Rules
 
