@@ -34,8 +34,7 @@
     "test:unit": "bun test src",
     "test:integration": "bun test tests",
     "attw": "attw --pack --ignore-rules cjs-resolves-to-esm",
-    "publint": "publint",
-    "prepare": "tsc -p tsconfig.build.json"
+    "publint": "publint"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.4",

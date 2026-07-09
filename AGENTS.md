@@ -46,9 +46,9 @@ Models are hand-written zod schemas; contract drift is detected by the fixture c
 
 ## Distribution
 
-The package is developed with Bun and consumed on Node.js and Bun via a git reference. `tsc` emits ESM and `.d.ts` to `dist/` from `tsconfig.build.json`; `prepare` builds `dist/` at install time and it is not committed.
+The package is developed with Bun and consumed on Node.js and Bun via a git reference. `tsc` emits ESM and `.d.ts` to `dist/` from `tsconfig.build.json`. The built `dist/` is committed so a git-reference consumer installs prebuilt output without running a build; `run-package-checks` rebuilds `dist/` and fails when the committed output has drifted.
 
-The `exports` map resolves per runtime: `import` to `dist/index.js` with `dist/index.d.ts` types, and `bun` to `src/index.ts`.
+The `exports` map resolves per runtime: `default` to `dist/index.js` with `dist/index.d.ts` types, and `bun` to `src/index.ts`.
 
 `zod` v4 is the sole runtime dependency. `@types/node` supplies the global `fetch`, `URL`, and `AbortSignal` types for the `tsconfig.build.json` typecheck.
 

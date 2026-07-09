@@ -55,9 +55,9 @@ Errors form a hierarchy under `ClientError`: `ValidationError`, `ApiError` (a de
 
 ## Consumption
 
-The package is consumed via a git reference. `prepare` builds `dist/` at install time; the built output is not committed.
+The package is consumed via a git reference. The built `dist/` is committed so consumers install prebuilt output without a build toolchain; no install-time build runs on the consumer.
 
-- Node.js resolves the `import` condition and loads `dist/index.js` with `dist/index.d.ts` types.
+- Node.js resolves the `default` condition and loads `dist/index.js` with `dist/index.d.ts` types.
 - Bun resolves the `bun` condition and loads the TypeScript source at `src/index.ts` directly.
 
 `zod` v4 is the sole runtime dependency; the transport uses the global `fetch` API.
