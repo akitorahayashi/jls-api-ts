@@ -3,6 +3,7 @@ pathIgnorePatterns = [
   "references/**",
   "docs/**",
   ".tmp/**",
+  "vendor/**",
 ]
 
 [test.reporter]

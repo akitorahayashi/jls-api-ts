@@ -1,0 +1,3 @@
+[submodule "vendor/jls-api-con"]
+	path = vendor/jls-api-con
+	url = https://github.com/akitorahayashi/jls-api-con
